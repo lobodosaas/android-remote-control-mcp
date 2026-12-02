@@ -4,7 +4,9 @@ package com.danielealbano.androidremotecontrolmcp.services.storage
 
 import android.content.ContentResolver
 import android.content.Context
+import android.database.Cursor
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import com.danielealbano.androidremotecontrolmcp.data.model.ServerConfig
@@ -184,6 +186,61 @@ class FileOperationProviderTest {
                 assertFalse(file.isDirectory)
                 assertEquals(500L, file.size)
                 assertEquals("text/plain", file.mimeType)
+            }
+
+        @Test
+        fun `listFiles reads all children with a single provider query`() =
+            runTest {
+                // Arrange
+                setupAuthorizedLocation("loc1")
+                val dirUri = mockk<Uri>()
+                val childrenUri = mockk<Uri>()
+                val mockDir = mockk<DocumentFile>()
+                setupRootDocument(mockDir)
+                every { mockDir.isDirectory } returns true
+                every { mockDir.uri } returns dirUri
+                mockkStatic(DocumentsContract::class)
+                every { DocumentsContract.getDocumentId(dirUri) } returns "primary:Media"
+                every { DocumentsContract.buildChildDocumentsUriUsingTree(dirUri, "primary:Media") } returns childrenUri
+
+                // name, mime type, size, last modified
+                val rows =
+                    listOf(
+                        listOf("b.jpg", "image/jpeg", 700L, 3000L),
+                        listOf("sub", DocumentsContract.Document.MIME_TYPE_DIR, 4096L, 1000L),
+                        listOf("a.pdf", "application/pdf", 900L, null),
+                    )
+                var position = -1
+                val cursor = mockk<Cursor>(relaxed = true)
+                every { cursor.count } returns rows.size
+                every { cursor.moveToNext() } answers { ++position < rows.size }
+                every { cursor.isNull(any()) } answers { rows[position][firstArg()] == null }
+                every { cursor.getString(any()) } answers { rows[position][firstArg()] as String }
+                every { cursor.getLong(any()) } answers { rows[position][firstArg()] as Long }
+                every { mockContentResolver.query(childrenUri, any(), null, null, null) } returns cursor
+
+                try {
+                    // Act
+                    val result = provider.listFiles("loc1", "", 0, 10)
+
+                    // Assert
+                    assertEquals(listOf("sub", "a.pdf", "b.jpg"), result.files.map { it.name })
+                    assertEquals(3, result.totalCount)
+                    val sub = result.files[0]
+                    assertTrue(sub.isDirectory)
+                    assertEquals(0L, sub.size)
+                    assertEquals(null, sub.mimeType)
+                    val pdf = result.files[1]
+                    assertEquals("loc1/a.pdf", pdf.path)
+                    assertEquals(900L, pdf.size)
+                    assertEquals(null, pdf.lastModified)
+                    assertEquals("application/pdf", pdf.mimeType)
+                    assertEquals(3000L, result.files[2].lastModified)
+                    verify(exactly = 0) { mockDir.listFiles() }
+                    verify { cursor.close() }
+                } finally {
+                    unmockkStatic(DocumentsContract::class)
+                }
             }
 
         @Test

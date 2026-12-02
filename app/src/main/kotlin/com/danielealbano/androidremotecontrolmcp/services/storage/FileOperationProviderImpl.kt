@@ -4,6 +4,7 @@ package com.danielealbano.androidremotecontrolmcp.services.storage
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import com.danielealbano.androidremotecontrolmcp.data.model.BuiltinStorageLocation
@@ -70,34 +71,92 @@ class FileOperationProviderImpl
                     )
                 }
 
-                val children = directory.listFiles()
-                val totalCount = children.size
                 val cappedLimit = limit.coerceAtMost(FileOperationProvider.MAX_LIST_ENTRIES)
-
-                val paginatedChildren =
-                    children
-                        .sortedWith(compareByDescending<DocumentFile> { it.isDirectory }.thenBy { it.name })
-                        .drop(offset)
-                        .take(cappedLimit)
+                val entries = queryChildren(directory) ?: listChildrenOneByOne(directory)
+                val totalCount = entries.size
 
                 val files =
-                    paginatedChildren.map { child ->
-                        val childName = child.name ?: "unknown"
-                        val relativePath = if (path.isEmpty()) childName else "$path/$childName"
-                        FileInfo(
-                            name = childName,
-                            path = "$locationId/$relativePath",
-                            isDirectory = child.isDirectory,
-                            size = if (child.isFile) child.length() else 0L,
-                            lastModified = child.lastModified().takeIf { it > 0L },
-                            mimeType = child.type,
-                        )
-                    }
+                    entries
+                        .sortedWith(compareByDescending<ChildEntry> { it.isDirectory }.thenBy { it.name })
+                        .drop(offset)
+                        .take(cappedLimit)
+                        .map { child ->
+                            val childName = child.name ?: "unknown"
+                            val relativePath = if (path.isEmpty()) childName else "$path/$childName"
+                            FileInfo(
+                                name = childName,
+                                path = "$locationId/$relativePath",
+                                isDirectory = child.isDirectory,
+                                size = if (child.isDirectory) 0L else child.size,
+                                lastModified = child.lastModified.takeIf { it > 0L },
+                                mimeType = if (child.isDirectory) null else child.mimeType,
+                            )
+                        }
 
                 val hasMore = offset + cappedLimit < totalCount
                 FileListResult(files = files, totalCount = totalCount, hasMore = hasMore)
             }
         }
+
+        private data class ChildEntry(
+            val name: String?,
+            val isDirectory: Boolean,
+            val size: Long,
+            val lastModified: Long,
+            val mimeType: String?,
+        )
+
+        /**
+         * Reads every child of [directory] with a single provider query.
+         *
+         * [DocumentFile] issues one query per property per child, so listing and sorting a folder
+         * with hundreds of files takes minutes. Returns null when the provider cannot answer the
+         * query, so the caller falls back to [listChildrenOneByOne].
+         */
+        private fun queryChildren(directory: DocumentFile): List<ChildEntry>? =
+            try {
+                val directoryUri = directory.uri
+                val childrenUri =
+                    DocumentsContract.buildChildDocumentsUriUsingTree(
+                        directoryUri,
+                        DocumentsContract.getDocumentId(directoryUri),
+                    )
+                context.contentResolver.query(childrenUri, CHILD_PROJECTION, null, null, null)?.use { cursor ->
+                    val entries = ArrayList<ChildEntry>(cursor.count.coerceAtLeast(0))
+                    while (cursor.moveToNext()) {
+                        val mimeType = if (cursor.isNull(COL_MIME_TYPE)) null else cursor.getString(COL_MIME_TYPE)
+                        entries.add(
+                            ChildEntry(
+                                name = if (cursor.isNull(COL_NAME)) null else cursor.getString(COL_NAME),
+                                isDirectory = mimeType == DocumentsContract.Document.MIME_TYPE_DIR,
+                                size = if (cursor.isNull(COL_SIZE)) 0L else cursor.getLong(COL_SIZE),
+                                lastModified =
+                                    if (cursor.isNull(COL_LAST_MODIFIED)) 0L else cursor.getLong(COL_LAST_MODIFIED),
+                                mimeType = mimeType,
+                            ),
+                        )
+                    }
+                    entries
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Single-query listing failed, using per-file listing: ${e.javaClass.simpleName}")
+                null
+            }
+
+        /** Per-file listing, for providers that do not support [queryChildren]. Each property is read once. */
+        private fun listChildrenOneByOne(directory: DocumentFile): List<ChildEntry> =
+            directory.listFiles().map { child ->
+                val isDirectory = child.isDirectory
+                ChildEntry(
+                    name = child.name,
+                    isDirectory = isDirectory,
+                    size = if (isDirectory) 0L else child.length(),
+                    lastModified = child.lastModified(),
+                    mimeType = child.type,
+                )
+            }
 
         // ─────────────────────────────────────────────────────────────────────
         // readFile
@@ -798,5 +857,17 @@ class FileOperationProviderImpl
             private const val BYTES_PER_MB = 1024L * 1024L
             private const val DOWNLOAD_BUFFER_SIZE = 8192
             private val HTTP_SUCCESS_RANGE = 200..299
+
+            private val CHILD_PROJECTION =
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    DocumentsContract.Document.COLUMN_SIZE,
+                    DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                )
+            private const val COL_NAME = 0
+            private const val COL_MIME_TYPE = 1
+            private const val COL_SIZE = 2
+            private const val COL_LAST_MODIFIED = 3
         }
     }
