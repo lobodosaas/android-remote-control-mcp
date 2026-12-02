@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -161,6 +162,43 @@ class NotificationEventListenerTest {
                 val data = slot.captured.data.jsonObject
                 assertEquals("EMAIL#abcde", data["title"]?.jsonPrimitive?.content)
                 assertEquals("body", data["text"]?.jsonPrimitive?.content)
+
+                listener.stop()
+            }
+
+        @Test
+        fun `conversation messages and shortcut id go through the privacy gate`() =
+            runTest(UnconfinedTestDispatcher()) {
+                val dispatcher = createMockDispatcher()
+                val gate = mockk<PrivacyToolGate>()
+                coEvery { gate.texts(any()) } returns
+                    listOf("Example", "title", "body", null, null, "PHONE#1", "redacted message", "NAME#2")
+
+                val listener = NotificationEventListener(dispatcher, backgroundScope, gate)
+                listener.start(NotificationChannelConfig(enabled = true, filterMode = NotificationFilterMode.ALL))
+
+                emitChangeEvent(
+                    NotificationChangeEvent(
+                        NotificationChangeType.POSTED,
+                        sampleNotification().copy(
+                            shortcutId = "5561999990000@s.whatsapp.net",
+                            messages =
+                                listOf(
+                                    com.danielealbano.androidremotecontrolmcp.services.notifications
+                                        .NotificationMessageData("my cpf is 123", 1000L, "John Doe"),
+                                ),
+                        ),
+                    ),
+                )
+                advanceUntilIdle()
+
+                val slot = slot<ChannelEvent>()
+                coVerify { dispatcher.dispatch(capture(slot)) }
+                val data = slot.captured.data.jsonObject
+                assertEquals("PHONE#1", data["shortcutId"]?.jsonPrimitive?.content)
+                val message = data["messages"]!!.jsonArray[0].jsonObject
+                assertEquals("redacted message", message["text"]?.jsonPrimitive?.content)
+                assertEquals("NAME#2", message["sender"]?.jsonPrimitive?.content)
 
                 listener.stop()
             }

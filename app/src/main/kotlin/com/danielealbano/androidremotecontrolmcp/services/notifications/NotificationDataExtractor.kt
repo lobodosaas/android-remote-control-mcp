@@ -62,23 +62,27 @@ object NotificationDataExtractor {
     }
 
     /** The messages of a MessagingStyle notification (each with its own timestamp), or none. */
-    private fun extractMessages(extras: Bundle): List<NotificationMessageData> {
-        @Suppress("DEPRECATION")
-        val bundles = extras.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return emptyList()
-        return try {
-            Notification.MessagingStyle.Message.getMessagesFromBundleArray(bundles).mapNotNull { message ->
-                val text = message.text?.toString() ?: return@mapNotNull null
-                NotificationMessageData(
-                    text = text,
-                    timestamp = message.timestamp,
-                    sender = message.senderPerson?.name?.toString(),
-                )
+    private fun extractMessages(extras: Bundle): List<NotificationMessageData> =
+        try {
+            // Typed read: anything in the array that is not a Bundle is rejected instead of being unparcelled.
+            val bundles = extras.getParcelableArray(Notification.EXTRA_MESSAGES, Bundle::class.java)
+            if (bundles == null) {
+                emptyList()
+            } else {
+                Notification.MessagingStyle.Message.getMessagesFromBundleArray(bundles).mapNotNull { message ->
+                    val text = message.text?.toString() ?: return@mapNotNull null
+                    NotificationMessageData(
+                        text = text,
+                        timestamp = message.timestamp,
+                        sender = message.senderPerson?.name?.toString(),
+                    )
+                }
             }
         } catch (
             @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
-            Logger.d(TAG, "Could not read conversation messages: ${e.message}")
+            // Another app built this notification: a malformed extra must not break the listener.
+            Logger.d(TAG, "Could not read conversation messages: ${e.javaClass.simpleName}")
             emptyList()
         }
-    }
 }

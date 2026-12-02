@@ -68,6 +68,8 @@ class NotificationEventListener(
                         notification.text to "notification text",
                         notification.bigText to "notification text",
                         notification.subText to "notification text",
+                        // A messaging app's shortcut id identifies the contact (WhatsApp: the phone number JID).
+                        notification.shortcutId to "notification contact id",
                     ) +
                         notification.messages.flatMap {
                             listOf(it.text to "notification text", it.sender to "notification title")
@@ -79,6 +81,7 @@ class NotificationEventListener(
                 text = fields[2],
                 bigText = fields[3],
                 subText = fields[4],
+                shortcutId = fields[5],
                 messages =
                     notification.messages.mapIndexed { index, message ->
                         val at = FIXED_FIELDS + index * FIELDS_PER_MESSAGE
@@ -110,7 +113,7 @@ class NotificationEventListener(
 
     companion object {
         private const val TAG = "MCP:NotifEventListener"
-        private const val FIXED_FIELDS = 5
+        private const val FIXED_FIELDS = 6
         private const val FIELDS_PER_MESSAGE = 2
     }
 }
