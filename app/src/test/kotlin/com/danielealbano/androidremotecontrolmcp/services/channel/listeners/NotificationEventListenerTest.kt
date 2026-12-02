@@ -144,7 +144,7 @@ class NotificationEventListenerTest {
             runTest(UnconfinedTestDispatcher()) {
                 val dispatcher = createMockDispatcher()
                 val gate = mockk<PrivacyToolGate>()
-                coEvery { gate.texts(any()) } returns listOf("Example", "EMAIL#abcde", "body", null, null)
+                coEvery { gate.texts(any()) } returns listOf("Example", "EMAIL#abcde", "body", null, null, null)
 
                 val listener = NotificationEventListener(dispatcher, backgroundScope, gate)
                 listener.start(NotificationChannelConfig(enabled = true, filterMode = NotificationFilterMode.ALL))
