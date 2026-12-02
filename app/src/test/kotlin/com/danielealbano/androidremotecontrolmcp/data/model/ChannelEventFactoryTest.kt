@@ -2,6 +2,7 @@ package com.danielealbano.androidremotecontrolmcp.data.model
 
 import com.danielealbano.androidremotecontrolmcp.services.notifications.NotificationActionData
 import com.danielealbano.androidremotecontrolmcp.services.notifications.NotificationData
+import com.danielealbano.androidremotecontrolmcp.services.notifications.NotificationMessageData
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -76,6 +77,51 @@ class ChannelEventFactoryTest {
             assertEquals(0, action["index"]?.jsonPrimitive?.content?.toInt())
             assertEquals("Reply", action["title"]?.jsonPrimitive?.content)
             assertEquals("true", action["acceptsText"]?.jsonPrimitive?.content)
+        }
+    }
+
+    @Nested
+    @DisplayName("conversation details")
+    inner class ConversationDetails {
+        private val conversation =
+            sampleNotification.copy(
+                messages =
+                    listOf(
+                        NotificationMessageData(text = "ok", timestamp = 1000L, sender = "Maria"),
+                        NotificationMessageData(text = "ok", timestamp = 2000L, sender = "Maria"),
+                        NotificationMessageData(text = "eu respondi", timestamp = 3000L, sender = null),
+                    ),
+                isGroupConversation = true,
+                isGroupSummary = false,
+                shortcutId = "5561999990000@s.whatsapp.net",
+            )
+
+        @Test
+        fun `notification event includes every message with its own timestamp`() {
+            val data = ChannelEventFactory.notification(conversation, "posted").data.jsonObject
+            val messages = data["messages"]!!.jsonArray
+            assertEquals(3, messages.size)
+            assertEquals("ok", messages[0].jsonObject["text"]?.jsonPrimitive?.content)
+            assertEquals(1000L, messages[0].jsonObject["timestamp"]?.jsonPrimitive?.content?.toLong())
+            assertEquals("Maria", messages[0].jsonObject["sender"]?.jsonPrimitive?.content)
+            assertEquals(2000L, messages[1].jsonObject["timestamp"]?.jsonPrimitive?.content?.toLong())
+            assertEquals(kotlinx.serialization.json.JsonNull, messages[2].jsonObject["sender"])
+        }
+
+        @Test
+        fun `notification event includes group flags and shortcut id`() {
+            val data = ChannelEventFactory.notification(conversation, "posted").data.jsonObject
+            assertEquals("true", data["isGroupConversation"]?.jsonPrimitive?.content)
+            assertEquals("false", data["isGroupSummary"]?.jsonPrimitive?.content)
+            assertEquals("5561999990000@s.whatsapp.net", data["shortcutId"]?.jsonPrimitive?.content)
+        }
+
+        @Test
+        fun `notification without conversation details has empty messages and null shortcut`() {
+            val data = ChannelEventFactory.notification(sampleNotification, "posted").data.jsonObject
+            assertEquals(0, data["messages"]!!.jsonArray.size)
+            assertEquals("false", data["isGroupConversation"]?.jsonPrimitive?.content)
+            assertEquals(kotlinx.serialization.json.JsonNull, data["shortcutId"])
         }
     }
 

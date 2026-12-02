@@ -68,7 +68,7 @@ class McpNotificationListenerService : NotificationListenerService() {
         data: NotificationData,
         now: Long,
     ): Boolean {
-        val contentHash = computeContentHash(data)
+        val contentHash = data.contentHash()
         val previous = lastSeenContentHash.put(key, ContentHashEntry(contentHash, now))
         return previous != null && previous.hash == contentHash
     }
@@ -80,15 +80,6 @@ class McpNotificationListenerService : NotificationListenerService() {
         _notificationChangeEvents.tryEmit(
             NotificationChangeEvent(NotificationChangeType.REMOVED, data),
         )
-    }
-
-    private fun computeContentHash(data: NotificationData): Int {
-        var hash = data.title?.hashCode() ?: 0
-        hash = HASH_PRIME * hash + (data.text?.hashCode() ?: 0)
-        hash = HASH_PRIME * hash + (data.bigText?.hashCode() ?: 0)
-        hash = HASH_PRIME * hash + (data.subText?.hashCode() ?: 0)
-        hash = HASH_PRIME * hash + data.actions.size
-        return hash
     }
 
     private fun evictExpiredEntries(now: Long) {
@@ -124,7 +115,6 @@ class McpNotificationListenerService : NotificationListenerService() {
         private const val TAG = "MCP:NotificationListener"
         private const val CACHE_TTL_MS = 24 * 60 * 60 * 1000L // 1 day
         private const val CACHE_EVICTION_THRESHOLD = 100
-        private const val HASH_PRIME = 31
 
         @Volatile
         var instance: McpNotificationListenerService? = null

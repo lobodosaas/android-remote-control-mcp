@@ -3,6 +3,7 @@ package com.danielealbano.androidremotecontrolmcp.services.notifications
 import android.app.Notification
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import com.danielealbano.androidremotecontrolmcp.utils.Logger
 import java.util.concurrent.ConcurrentHashMap
@@ -53,6 +54,31 @@ object NotificationDataExtractor {
             category = notification.category,
             groupKey = sbn.groupKey,
             actions = actions,
+            messages = extractMessages(extras),
+            isGroupConversation = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false),
+            isGroupSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
+            shortcutId = notification.shortcutId,
         )
+    }
+
+    /** The messages of a MessagingStyle notification (each with its own timestamp), or none. */
+    private fun extractMessages(extras: Bundle): List<NotificationMessageData> {
+        @Suppress("DEPRECATION")
+        val bundles = extras.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return emptyList()
+        return try {
+            Notification.MessagingStyle.Message.getMessagesFromBundleArray(bundles).mapNotNull { message ->
+                val text = message.text?.toString() ?: return@mapNotNull null
+                NotificationMessageData(
+                    text = text,
+                    timestamp = message.timestamp,
+                    sender = message.senderPerson?.name?.toString(),
+                )
+            }
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            Logger.d(TAG, "Could not read conversation messages: ${e.message}")
+            emptyList()
+        }
     }
 }

@@ -35,6 +35,23 @@ object ChannelEventFactory {
                     put("isClearable", notification.isClearable)
                     put("category", notification.category?.let { JsonPrimitive(it) } ?: JsonNull)
                     put("groupKey", notification.groupKey?.let { JsonPrimitive(it) } ?: JsonNull)
+                    put("isGroupConversation", notification.isGroupConversation)
+                    put("isGroupSummary", notification.isGroupSummary)
+                    put("shortcutId", notification.shortcutId?.let { JsonPrimitive(it) } ?: JsonNull)
+                    put(
+                        "messages",
+                        buildJsonArray {
+                            for (message in notification.messages) {
+                                add(
+                                    buildJsonObject {
+                                        put("text", message.text)
+                                        put("timestamp", message.timestamp)
+                                        put("sender", message.sender?.let { JsonPrimitive(it) } ?: JsonNull)
+                                    },
+                                )
+                            }
+                        },
+                    )
                     put(
                         "actions",
                         buildJsonArray {

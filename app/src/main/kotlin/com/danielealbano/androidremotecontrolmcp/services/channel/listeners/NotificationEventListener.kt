@@ -68,7 +68,10 @@ class NotificationEventListener(
                         notification.text to "notification text",
                         notification.bigText to "notification text",
                         notification.subText to "notification text",
-                    ),
+                    ) +
+                        notification.messages.flatMap {
+                            listOf(it.text to "notification text", it.sender to "notification title")
+                        },
                 )
             notification.copy(
                 appName = fields[0] ?: notification.appName,
@@ -76,6 +79,11 @@ class NotificationEventListener(
                 text = fields[2],
                 bigText = fields[3],
                 subText = fields[4],
+                messages =
+                    notification.messages.mapIndexed { index, message ->
+                        val at = FIXED_FIELDS + index * FIELDS_PER_MESSAGE
+                        message.copy(text = fields[at] ?: "", sender = fields[at + 1])
+                    },
             )
         } catch (_: McpToolException.PrivacyModeUnavailable) {
             null
@@ -102,5 +110,7 @@ class NotificationEventListener(
 
     companion object {
         private const val TAG = "MCP:NotifEventListener"
+        private const val FIXED_FIELDS = 5
+        private const val FIELDS_PER_MESSAGE = 2
     }
 }
