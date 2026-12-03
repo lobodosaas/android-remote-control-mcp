@@ -2,7 +2,9 @@ package com.danielealbano.androidremotecontrolmcp.services.mcp
 
 import android.app.ForegroundServiceStartNotAllowedException
 import android.content.Context
+import com.danielealbano.androidremotecontrolmcp.data.model.EventChannelConfig
 import com.danielealbano.androidremotecontrolmcp.data.repository.SettingsRepository
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -75,4 +77,30 @@ class McpServerRestartTest {
             restartMcpServerIfForeground(context, isServerRunning = true)
         }
     }
+
+    @Test
+    fun `restartEventChannelIfEnabled starts the channel when enabled with an endpoint`() =
+        runTest {
+            coEvery { settingsRepository.getEventChannelConfig() } returns
+                EventChannelConfig(enabled = true, endpointUrl = "https://example.test/arc")
+
+            restartEventChannelIfEnabled(context, settingsRepository)
+
+            verify(exactly = 1) { context.startForegroundService(any()) }
+        }
+
+    @Test
+    fun `restartEventChannelIfEnabled does nothing when disabled or without endpoint`() =
+        runTest {
+            coEvery { settingsRepository.getEventChannelConfig() } returnsMany
+                listOf(
+                    EventChannelConfig(enabled = false, endpointUrl = "https://example.test/arc"),
+                    EventChannelConfig(enabled = true, endpointUrl = ""),
+                )
+
+            restartEventChannelIfEnabled(context, settingsRepository)
+            restartEventChannelIfEnabled(context, settingsRepository)
+
+            verify(exactly = 0) { context.startForegroundService(any()) }
+        }
 }

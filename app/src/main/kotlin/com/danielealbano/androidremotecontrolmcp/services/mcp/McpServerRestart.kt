@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.danielealbano.androidremotecontrolmcp.data.repository.SettingsRepository
+import com.danielealbano.androidremotecontrolmcp.services.channel.EventChannelService
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -70,5 +71,25 @@ internal suspend fun restartMcpServerIfRunning(
 ) {
     if (settingsRepository.serverRunning.first()) {
         restartMcpServerSwallowingFgs(context)
+    }
+}
+
+/**
+ * Package-replaced restart of the event channel: an app update kills the channel service, and nothing
+ * else brings it back before the next boot, so events silently stop. Started only when the channel is
+ * enabled and has an endpoint, as on boot; FGS-safe like the server restart.
+ */
+internal suspend fun restartEventChannelIfEnabled(
+    context: Context,
+    settingsRepository: SettingsRepository,
+) {
+    val config = settingsRepository.getEventChannelConfig()
+    if (!config.enabled || config.endpointUrl.isBlank()) return
+    try {
+        context.startForegroundService(
+            Intent(context, EventChannelService::class.java).apply { action = EventChannelService.ACTION_START },
+        )
+    } catch (e: ForegroundServiceStartNotAllowedException) {
+        Log.w(TAG, "Cannot restart event channel: foreground start not allowed", e)
     }
 }

@@ -20,9 +20,9 @@ import javax.inject.Inject
  * `server_running` intent flag is true.
  *
  * `ACTION_MY_PACKAGE_REPLACED` is an FGS-background-start-exempt broadcast (same class as
- * `BOOT_COMPLETED`), so the restart does not depend on the battery-optimization exemption. Only the
- * MCP server is restarted here — [com.danielealbano.androidremotecontrolmcp.services.channel.EventChannelService]
- * is intentionally out of scope.
+ * `BOOT_COMPLETED`), so the restart does not depend on the battery-optimization exemption. The event
+ * channel ([com.danielealbano.androidremotecontrolmcp.services.channel.EventChannelService]) is restarted
+ * too when it is enabled, as on boot: an update kills it and events would stop until the next reboot.
  *
  * Uses [goAsync] to extend the receiver's lifetime beyond the default limit so the detached coroutine
  * can read the flag from DataStore.
@@ -46,6 +46,7 @@ class PackageReplacedReceiver : BroadcastReceiver() {
             try {
                 withTimeout(SETTINGS_READ_TIMEOUT_MS) {
                     restartMcpServerIfRunning(context, settingsRepository)
+                    restartEventChannelIfEnabled(context, settingsRepository)
                 }
             } catch (e: TimeoutCancellationException) {
                 Log.w(TAG, "Timed out reading server_running on package replace", e)
