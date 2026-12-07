@@ -210,6 +210,11 @@ Replaces the previous `get_accessibility_tree`, `capture_screenshot`, `get_curre
       "description": "With include_screenshot=true: draw the node bounding boxes and ids on the screenshot. Set false for the plain screenshot.",
       "default": true
     },
+    "screenshot_max_size": {
+      "type": "integer",
+      "description": "With include_screenshot=true: longest side of the screenshot in pixels (100-2560). Raise it only when the low-resolution screenshot is not enough.",
+      "default": 700
+    },
     "cursor": {
       "type": "string",
       "description": "Pagination cursor from a previous response (format \"<id>.<page>\"). Omit to capture a fresh screen state starting at page 1. A cursor is tied to one screen snapshot; if the screen changed you will be told to request a fresh one."
@@ -229,7 +234,7 @@ Replaces the previous `get_accessibility_tree`, `capture_screenshot`, `get_curre
 }
 ```
 
-`include_screenshot` and `annotate` are listed only while the `include_screenshot` parameter is enabled in the tool permissions. `include_offscreen` and `include_hierarchy` are fixed by the fresh capture (no `cursor`); the cursor pages of that capture keep them, and values passed with a `cursor` are type-checked but otherwise ignored.
+`include_screenshot`, `annotate` and `screenshot_max_size` are listed only while the `include_screenshot` parameter is enabled in the tool permissions. `include_offscreen` and `include_hierarchy` are fixed by the fresh capture (no `cursor`); the cursor pages of that capture keep them, and values passed with a `cursor` are type-checked but otherwise ignored.
 
 **Request Example** (text only):
 ```json

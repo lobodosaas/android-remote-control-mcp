@@ -490,6 +490,41 @@ class ScreenIntrospectionToolsTest {
             }
 
         @Test
+        @DisplayName("screenshot_max_size sets the longest side of the captured screenshot")
+        fun screenshotMaxSizeIsPassedToTheCapture() =
+            runTest {
+                setupReadyService()
+                stubScreenshot()
+
+                handler.execute(
+                    buildJsonObject {
+                        put("include_screenshot", true)
+                        put("annotate", false)
+                        put("screenshot_max_size", 1080)
+                    },
+                )
+
+                coVerify { mockScreenCaptureProvider.captureScreenshotBitmap(1080, 1080) }
+            }
+
+        @Test
+        @DisplayName("screenshot_max_size outside the allowed range is rejected")
+        fun screenshotMaxSizeOutOfRangeIsRejected() =
+            runTest {
+                setupReadyService()
+                stubScreenshot()
+
+                assertThrows<McpToolException.InvalidParams> {
+                    handler.execute(
+                        buildJsonObject {
+                            put("include_screenshot", true)
+                            put("screenshot_max_size", 5000)
+                        },
+                    )
+                }
+            }
+
+        @Test
         @DisplayName("a visible node listed only for its labelled actions is annotated on the screenshot")
         fun actionOnlyNodeIsAnnotated() =
             runTest {
