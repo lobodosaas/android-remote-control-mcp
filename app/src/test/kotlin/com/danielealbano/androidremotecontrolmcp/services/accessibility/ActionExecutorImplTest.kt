@@ -2,6 +2,7 @@ package com.danielealbano.androidremotecontrolmcp.services.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
+import android.os.PowerManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import io.mockk.coEvery
@@ -241,6 +242,64 @@ class ActionExecutorImplTest {
                 val result = executor.pressBack()
 
                 // Assert
+                assertTrue(result.isFailure)
+            }
+    }
+
+    @Nested
+    @DisplayName("Wake screen")
+    inner class WakeScreen {
+        private val powerManager = mockk<PowerManager>()
+
+        @BeforeEach
+        fun setUp() {
+            every { mockService.getSystemService(PowerManager::class.java) } returns powerManager
+        }
+
+        @Test
+        @DisplayName("returns failure when service is not available")
+        fun returnsFailureWhenServiceNotAvailable() =
+            runTest {
+                val result = executor.wakeScreen()
+
+                assertTrue(result.isFailure)
+            }
+
+        @Test
+        @DisplayName("is a no-op when the display is already on")
+        fun noOpWhenDisplayAlreadyOn() =
+            runTest {
+                setServiceInstance(mockService)
+                every { powerManager.isInteractive } returns true
+
+                val result = executor.wakeScreen()
+
+                assertEquals(false, result.getOrNull())
+                verify(exactly = 0) { mockService.startActivity(any()) }
+            }
+
+        @Test
+        @DisplayName("starts the wake activity and reports the display turned on")
+        fun startsWakeActivityWhenDisplayOff() =
+            runTest {
+                setServiceInstance(mockService)
+                every { powerManager.isInteractive } returnsMany listOf(false, false, true)
+
+                val result = executor.wakeScreen()
+
+                assertEquals(true, result.getOrNull())
+                verify(exactly = 1) { mockService.startActivity(any()) }
+            }
+
+        @Test
+        @DisplayName("returns failure when the display stays off")
+        fun returnsFailureWhenDisplayStaysOff() =
+            runTest {
+                setServiceInstance(mockService)
+                every { powerManager.isInteractive } returns false
+
+                val result = executor.wakeScreen()
+
                 assertTrue(result.isFailure)
             }
     }

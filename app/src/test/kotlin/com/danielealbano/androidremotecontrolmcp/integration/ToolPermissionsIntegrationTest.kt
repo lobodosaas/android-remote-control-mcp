@@ -283,6 +283,7 @@ class ToolPermissionsIntegrationTest {
                 "open_notifications",
                 "open_quick_settings",
                 "dismiss_keyboard",
+                "wake_screen",
                 "pinch",
                 "custom_gesture",
                 "find_nodes",

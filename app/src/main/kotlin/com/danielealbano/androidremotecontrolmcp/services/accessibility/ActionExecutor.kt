@@ -145,6 +145,14 @@ interface ActionExecutor {
      */
     suspend fun dismissKeyboard(): Result<Boolean>
 
+    /**
+     * Turns the display on if it is off. Does not dismiss a secure lock screen.
+     *
+     * @return `Result.success(true)` if the display was off and is now on,
+     *   `Result.success(false)` if it was already on, or `Result.failure` if it stayed off.
+     */
+    suspend fun wakeScreen(): Result<Boolean>
+
     suspend fun pinch(
         centerX: Float,
         centerY: Float,

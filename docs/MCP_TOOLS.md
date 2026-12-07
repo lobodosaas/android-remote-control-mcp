@@ -34,12 +34,12 @@ This document provides a comprehensive reference for all MCP tools available in 
 
 ## Overview
 
-The MCP server exposes 59 tools via the JSON-RPC 2.0 protocol, organized into 14 categories:
+The MCP server exposes 60 tools via the JSON-RPC 2.0 protocol, organized into 14 categories:
 
 | Category | Tools | Plan |
 |----------|-------|------|
 | Screen Introspection | `android_get_screen_state` | 7, 15 |
-| System Actions | `android_press_back`, `android_press_home`, `android_press_recents`, `android_open_notifications`, `android_open_quick_settings`, `android_dismiss_keyboard` | 6 |
+| System Actions | `android_press_back`, `android_press_home`, `android_press_recents`, `android_open_notifications`, `android_open_quick_settings`, `android_dismiss_keyboard`, `android_wake_screen` | 7 |
 | Touch Actions | `android_tap`, `android_long_press`, `android_double_tap`, `android_swipe`, `android_scroll` | 8 |
 | Gestures | `android_pinch`, `android_custom_gesture` | 8 |
 | Node Actions | `android_find_nodes`, `android_click_node`, `android_long_click_node`, `android_perform_node_action`, `android_tap_node`, `android_scroll_to_node`, `android_scroll_node` | 9, 35, 69 |
@@ -692,6 +692,29 @@ When no keyboard was open, the response text is `"No keyboard was open"`.
 **Error Cases**:
 - **Permission denied**: Accessibility service not enabled
 - **Action failed**: Dismissing the keyboard failed
+
+---
+
+### `android_wake_screen`
+
+Turns the display on if it is off; no-op if it is already on. While the display is off Android does not lay out app windows, so touch, node and screen-state tools cannot reach an app: call this first. It does not unlock a secure lock screen (PIN, pattern, password).
+
+On Android 13+ the app needs the "Turn screen on" special app access (`TURN_SCREEN_ON`): Settings > Apps > Special app access > Turn screen on, or `adb shell appops set <app-id> TURN_SCREEN_ON allow`.
+
+**Input Schema**:
+```json
+{
+  "type": "object",
+  "properties": {},
+  "required": []
+}
+```
+
+**Response text**: `"Screen turned on"` or `"Screen was already on"`.
+
+**Error Cases**:
+- **Permission denied**: Accessibility service not enabled
+- **Action failed**: The display stayed off (special app access not granted)
 
 ---
 

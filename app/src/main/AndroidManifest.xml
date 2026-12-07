@@ -14,6 +14,9 @@
     <!-- Boot receiver -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Lets the wake_screen tool turn the display on (WakeScreenActivity). Special app access on Android 13+. -->
+    <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
+
     <!-- Notifications (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -171,6 +174,15 @@
             android:theme="@android:style/Theme.NoDisplay"
             android:excludeFromRecents="true"
             android:noHistory="true" />
+
+        <!-- Turns the display on for the wake_screen tool, then closes itself. Not exported: only this app starts it. -->
+        <activity
+            android:name=".services.accessibility.WakeScreenActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
             android:name=".ui.ApprovalActivity"

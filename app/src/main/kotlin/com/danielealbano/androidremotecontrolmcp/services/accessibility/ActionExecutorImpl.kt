@@ -1,9 +1,11 @@
 package com.danielealbano.androidremotecontrolmcp.services.accessibility
 
 import android.accessibilityservice.GestureDescription
+import android.content.Intent
 import android.graphics.Path
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.PowerManager
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import kotlinx.coroutines.delay
@@ -536,6 +538,41 @@ class ActionExecutorImpl
             }
         }
 
+        /**
+         * Turns the display on by starting [WakeScreenActivity], then waits until the device reports
+         * itself interactive. The accessibility service is the start context: an app with an enabled
+         * accessibility service may start activities from the background.
+         */
+        override suspend fun wakeScreen(): Result<Boolean> {
+            val service =
+                McpAccessibilityService.instance
+                    ?: return Result.failure(
+                        IllegalStateException("Accessibility service is not available"),
+                    )
+            val powerManager = service.getSystemService(PowerManager::class.java)
+            if (powerManager.isInteractive) return Result.success(false)
+
+            service.startActivity(
+                Intent(service, WakeScreenActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            val awake =
+                withTimeoutOrNull(WAKE_TIMEOUT_MS) {
+                    while (!powerManager.isInteractive) delay(WAKE_POLL_MS)
+                    true
+                }
+            return if (awake == true) {
+                Log.d(TAG, "wakeScreen: display turned on")
+                Result.success(true)
+            } else {
+                Log.w(TAG, "wakeScreen: display stayed off")
+                Result.failure(
+                    IllegalStateException(
+                        "The display stayed off. Allow this app under Settings > Apps > Special app access > Turn screen on.",
+                    ),
+                )
+            }
+        }
+
         // ─────────────────────────────────────────────────────────────────────────
         // Advanced Gestures
         // ─────────────────────────────────────────────────────────────────────────
@@ -1026,5 +1063,7 @@ class ActionExecutorImpl
             private const val PINCH_BASE_DISTANCE = 100f
             private const val MIN_SCROLL_DISTANCE = 1f
             private const val GESTURE_TIMEOUT_MS = 10_000L
+            private const val WAKE_TIMEOUT_MS = 5_000L
+            private const val WAKE_POLL_MS = 100L
         }
     }

@@ -352,6 +352,70 @@ class DismissKeyboardHandler
     }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// wake_screen
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * MCP tool handler for `wake_screen`.
+ *
+ * Turns the display on if it is off — see [ActionExecutor.wakeScreen]. While the display is off no
+ * app window is laid out, so every touch, node and screen-state tool needs it on first.
+ *
+ * **Input**: `{}` (no parameters)
+ * **Output**: text `"Screen turned on"` or `"Screen was already on"`
+ * **Errors**:
+ *   - PermissionDenied if accessibility service is not enabled
+ *   - ActionFailed if the display stayed off
+ */
+class WakeScreenHandler
+    @Inject
+    constructor(
+        private val actionExecutor: ActionExecutor,
+        private val accessibilityServiceProvider: AccessibilityServiceProvider,
+    ) {
+        @Suppress("UnusedParameter")
+        suspend fun execute(arguments: JsonObject?): CallToolResult {
+            if (!accessibilityServiceProvider.isReady()) {
+                throw McpToolException.PermissionDenied(
+                    "Accessibility service not enabled. Please enable it in Android Settings > Accessibility.",
+                )
+            }
+
+            val woke =
+                actionExecutor.wakeScreen().getOrElse { exception ->
+                    throw McpToolException.ActionFailed(
+                        "Wake screen failed: ${exception.message ?: "Unknown error"}",
+                    )
+                }
+
+            return McpToolUtils.textResult(if (woke) "Screen turned on" else "Screen was already on")
+        }
+
+        fun register(
+            registrar: LoggedToolRegistrar,
+            toolNamePrefix: String,
+        ) {
+            registrar.addTool(
+                toolName = TOOL_NAME,
+                name = "$toolNamePrefix$TOOL_NAME",
+                description =
+                    "Turns the display on if it is off; no-op if already on. Call it before touch, node or " +
+                        "screen-state tools: apps are not laid out while the display is off. " +
+                        "Does not unlock a secure lock screen.",
+                inputSchema =
+                    ToolSchema(
+                        properties = buildJsonObject {},
+                        required = listOf(),
+                    ),
+            ) { request -> execute(request.arguments) }
+        }
+
+        companion object {
+            const val TOOL_NAME = "wake_screen"
+        }
+    }
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Registration function
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -384,5 +448,8 @@ fun registerSystemActionTools(
     }
     if (perms.isToolEnabled(DismissKeyboardHandler.TOOL_NAME)) {
         DismissKeyboardHandler(actionExecutor, accessibilityServiceProvider).register(registrar, toolNamePrefix)
+    }
+    if (perms.isToolEnabled(WakeScreenHandler.TOOL_NAME)) {
+        WakeScreenHandler(actionExecutor, accessibilityServiceProvider).register(registrar, toolNamePrefix)
     }
 }

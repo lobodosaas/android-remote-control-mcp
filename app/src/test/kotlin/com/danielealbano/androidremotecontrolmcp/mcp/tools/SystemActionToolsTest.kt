@@ -350,4 +350,64 @@ class SystemActionToolsTest {
                 assertTrue(exception.message!!.contains("Failed to dismiss keyboard"))
             }
     }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // wake_screen
+    // ─────────────────────────────────────────────────────────────────────
+
+    @Nested
+    @DisplayName("WakeScreenHandler")
+    inner class WakeScreenTests {
+        private lateinit var handler: WakeScreenHandler
+
+        @BeforeEach
+        fun setUp() {
+            handler = WakeScreenHandler(mockActionExecutor, mockAccessibilityServiceProvider)
+        }
+
+        @Test
+        @DisplayName("returns 'Screen turned on' when the display was off")
+        fun returnsTurnedOnWhenDisplayWasOff() =
+            runTest {
+                coEvery { mockActionExecutor.wakeScreen() } returns Result.success(true)
+
+                val result = handler.execute(null)
+
+                coVerify(exactly = 1) { mockActionExecutor.wakeScreen() }
+                assertTextContentResponse(result, "Screen turned on")
+            }
+
+        @Test
+        @DisplayName("returns 'Screen was already on' when the display was on")
+        fun returnsNoOpWhenDisplayWasOn() =
+            runTest {
+                coEvery { mockActionExecutor.wakeScreen() } returns Result.success(false)
+
+                val result = handler.execute(null)
+
+                assertTextContentResponse(result, "Screen was already on")
+            }
+
+        @Test
+        @DisplayName("throws PermissionDenied when service not available")
+        fun throwsPermissionDeniedWhenServiceNotReady() =
+            runTest {
+                every { mockAccessibilityServiceProvider.isReady() } returns false
+                assertThrows<McpToolException.PermissionDenied> { handler.execute(null) }
+            }
+
+        @Test
+        @DisplayName("throws ActionFailed when the display stays off")
+        fun throwsActionFailedWhenDisplayStaysOff() =
+            runTest {
+                coEvery { mockActionExecutor.wakeScreen() } returns
+                    Result.failure(IllegalStateException("The display stayed off"))
+
+                val exception =
+                    assertThrows<McpToolException.ActionFailed> {
+                        handler.execute(null)
+                    }
+                assertTrue(exception.message!!.contains("The display stayed off"))
+            }
+    }
 }
